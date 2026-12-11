@@ -1,10 +1,15 @@
 # offbook
 
+> [!NOTE]
+> **Disclaimer:** we are making this up as we go along. Everything here, the design, the features, the file layout and
+> this README, is subject to change at any time, without notice and occasionally without reason.
+> Don't rely on any of it staying put. The rules are made up and the points don't matter.
+
 An opening repertoire trainer: puzzle-style drilling of your own opening repertoire. Paste a Lichess study PGN; the page drops you
 into random positions where it's your move, you play, it grades instantly and snaps to the next one,
 the way the Lichess puzzle trainer does.
 
-![desktop](screenshots/desktop.png)
+<a href="screenshots/desktop.png"><img src="screenshots/desktop.png" alt="offbook drilling a position" width="360"></a>
 
 ## Status (v0.2, built 2026-12-04)
 
