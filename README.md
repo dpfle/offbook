@@ -183,7 +183,8 @@ screenshots/  README images (e2e also writes e2e-last.png here; git-ignored)
 Quickest way to try it locally:
 
 ```
-./serve.sh            # npm ci if needed, build, serve dist/ at http://localhost:8000
+./serve.sh            # npm ci if needed, build, serve dist/ at http://localhost:8000 and open it
+./serve.sh --no-open  # same, without opening the browser
 ./serve.sh 8080       # another port (or PORT=8080 ./serve.sh)
 ./serve.sh --check    # also run npm test and tools/e2e.py first
 ```
