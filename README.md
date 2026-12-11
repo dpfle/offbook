@@ -9,7 +9,7 @@ An opening repertoire trainer: puzzle-style drilling of your own opening reperto
 into random positions where it's your move, you play, it grades instantly and snaps to the next one,
 the way the Lichess puzzle trainer does.
 
-<a href="screenshots/desktop.png"><img src="screenshots/desktop.png" alt="offbook drilling a position" width="360"></a>
+<a href="screenshots/desktop.png"><img src="screenshots/desktop.png" alt="offbook drilling a position" width="600"></a>
 
 ## Status (v0.2, built 2026-12-04)
 
