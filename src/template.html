@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>offbook</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a quiet training tool; the board does the talking, like the Lichess puzzle screen.
+   IDEA: a drill card from a flashcard box, laid beside a wooden board.
+   PICTURE: the board itself, large, top of the page.
+   COLOUR and TYPE: walnut and cream from the board; green / amber / red verdicts only; Source Sans 3.
+   LAYOUT: board left, verdict + controls right; stacks board-first under 820px; study loader below. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f4efe6,#1c1712);--card:light-dark(#fffdf8,#272019);--ink:light-dark(#2a2118,#efe6d8);
+  --mute:light-dark(#76685a,#a8998a);--line:light-dark(#e2d8c8,#3a3027);--wood:light-dark(#8b5a2b,#c08a55);
+  --good:light-dark(#3f8f3a,#73c26b);--warn:light-dark(#b7791f,#e3b04f);--bad:light-dark(#c23b2a,#ef7a68)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1100px;margin:0 auto;padding:clamp(14px,3vw,32px) max(4vw,14px)}
+h1{font-size:32px;line-height:1.05;margin:0 0 4px;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 18px}
+.main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:clamp(16px,3vw,32px);align-items:start}
+@media(max-width:820px){.main{grid-template-columns:minmax(0,1fr)}}
+#board{width:100%;aspect-ratio:1;border-radius:4px;box-shadow:0 10px 30px -12px rgba(60,35,10,.45)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;display:grid;gap:14px}
+.verdict{border-radius:8px;padding:14px 16px;background:light-dark(#f1ebe1,#30271e);border-left:6px solid var(--wood)}
+.verdict b{display:block;font-size:24px;line-height:1.15}
+.verdict span{color:var(--mute)}
+.verdict.good{border-color:var(--good)}.verdict.good b{color:var(--good)}
+.verdict.warn{border-color:var(--warn)}.verdict.warn b{color:var(--warn)}
+.verdict.bad{border-color:var(--bad)}.verdict.bad b{color:var(--bad)}
+.line{font-size:15px;color:var(--mute);min-height:1.5em;overflow-wrap:anywhere}
+.line strong{color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select,textarea,input{font:inherit;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:600}
+button.primary{background:var(--wood);color:#fff;border-color:var(--wood)}
+button{transition:background-color .12s,border-color .12s,transform .06s}
+button:hover:not(:disabled){border-color:var(--wood);background:color-mix(in srgb,var(--wood) 10%,var(--bg))}
+button:active:not(:disabled){transform:translateY(1px);background:color-mix(in srgb,var(--wood) 22%,var(--bg))}
+button.primary:hover:not(:disabled){background:color-mix(in srgb,var(--wood) 85%,#000)}
+button.primary:active:not(:disabled){background:color-mix(in srgb,var(--wood) 70%,#000)}
+button:disabled{opacity:.5;cursor:default}
+button:hover:not(:disabled) kbd{border-color:var(--wood)}
+button:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+select,input[type=text],input[type=number]{min-height:44px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-size:16px;width:100%}
+input:focus-visible{outline:3px solid var(--warn);outline-offset:2px}
+.cont{display:grid;gap:10px;border-top:1px solid var(--line);padding-top:12px}
+.cont[hidden],label[hidden],details[hidden],[hidden]{display:none!important}
+.seed{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:end}
+.seed2{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end}
+.status{font-size:14px;color:var(--mute)}
+.moves{display:grid;gap:2px}
+.opening{font-size:15px;font-weight:600;line-height:1.3;color:var(--ink);min-height:1.3em}
+.eco{display:inline-block;font:600 12px/1 ui-monospace,Menlo,Consolas,monospace;color:var(--wood);border:1px solid var(--line);border-radius:4px;padding:3px 5px;margin-right:6px;vertical-align:1px}
+.pickRow{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;font-size:15px}
+.pickRow b{font-weight:600}
+input[type=search]{min-height:44px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font-size:16px;width:100%}
+.picker{margin-top:28px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
+.picker summary{cursor:pointer;font-weight:700;font-size:18px}
+.picker summary span{font-weight:400;font-size:15px;color:var(--mute)}
+.picker[open] summary{margin-bottom:14px}
+.ex{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:760px){.ex{grid-template-columns:minmax(0,1fr)}}
+.exSide{display:grid;gap:10px}
+#pbBoard{width:100%;aspect-ratio:1;border-radius:4px;box-shadow:0 10px 30px -12px rgba(60,35,10,.45)}
+.ex .row button{min-height:40px}
+.exName{font-weight:700;font-size:18px;line-height:1.25;min-height:1.25em}
+.exPath{color:var(--mute);font-size:15px;overflow-wrap:anywhere}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:6px 12px}
+.top .tick{display:flex;align-items:center;gap:8px;margin-left:auto}
+.top .tick .status{text-align:right}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:40px}
+.seg button[aria-pressed=true]{background:var(--wood);color:#fff}
+.seg button[aria-pressed=true]:hover{background:color-mix(in srgb,var(--wood) 85%,#000)}
+.nexts,.pickList{max-height:430px;overflow:auto;display:grid;grid-auto-rows:max-content;gap:2px;overscroll-behavior:contain}
+.nexts{gap:4px}
+.nx{display:grid;grid-template-columns:4.5em minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;font-weight:400;padding-block:6px}
+.nx b{font-size:17px}
+.nx>span:nth-child(2){display:block}
+.nx .n{color:var(--mute);font-size:14px;white-space:nowrap}
+.nx .bar{display:block;height:4px;background:var(--wood);border-radius:2px;margin-top:3px;opacity:.6}
+@media(max-width:600px){.nx{grid-template-columns:3.6em minmax(0,1fr) auto;gap:8px}}
+.famrow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:2px 0}
+.famrow .check{font-weight:600}
+button.more{min-height:30px;padding:0 10px;font-weight:400;font-size:14px;white-space:nowrap}
+.famlines{display:grid;gap:2px;padding-left:26px;border-left:1px solid var(--line);margin-left:8px}
+.famlines .check{font-size:15px;align-items:flex-start;cursor:pointer}
+.famlines .check input{width:18px;height:18px;flex:none;margin-top:3px}
+.mv{display:block;color:var(--mute);font-size:13px}
+button.go{min-height:0;padding:2px 0;border:0;background:none;font:inherit;font-size:13px;font-weight:400;text-align:left;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
+button.go:hover,button.go:active{background:none;transform:none;color:var(--wood)}
+.pickFoot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
+.pickFoot b{font-size:17px}
+.adv summary{cursor:pointer;font-size:14px;color:var(--mute)}
+.adv[open]{display:grid;gap:8px}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.check{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:15px}
+.check input{width:20px;height:20px;accent-color:var(--wood)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}
+.stats div{background:var(--bg);border-radius:8px;padding:8px 4px}
+.stats b{display:block;font-size:22px;line-height:1.1}
+.stats span{font-size:13px;color:var(--mute)}
+.loader{margin-top:28px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
+.loader summary{cursor:pointer;font-weight:700;font-size:18px}
+textarea{width:100%;min-height:180px;margin:12px 0 10px;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);font:14px/1.4 ui-monospace,Menlo,Consolas,monospace}
+.note{font-size:14px;color:var(--mute)}
+.err{color:var(--bad);font-size:14px;white-space:pre-wrap}
+kbd{font:13px ui-monospace,monospace;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* chessground assets (base, brown board, cburnett pieces), inlined */
+/*CGCSS*/
+</style>
+<script type="importmap">
+{"imports":{
+  "chessground":"https://cdn.jsdelivr.net/npm/chessground@9.2.1/dist/chessground.js",
+  "chessops/":"https://cdn.jsdelivr.net/npm/chessops@0.15.1/dist/esm/",
+  "chessops":"https://cdn.jsdelivr.net/npm/chessops@0.15.1/dist/esm/index.js",
+  "@badrap/result":"https://cdn.jsdelivr.net/npm/@badrap/result@0.3.1/dist/mjs/index.mjs"
+}}
+</script>
+</head>
+<body>
+<div class="wrap">
+  <h1>offbook</h1>
+  <p class="sub" id="sub">Loading the board…</p>
+  <div class="main">
+    <div id="board"></div>
+    <div class="panel">
+      <div class="verdict" id="verdict"><b id="vTitle">Your move</b><span id="vText">Find your repertoire move.</span></div>
+      <div class="moves">
+        <div class="opening" id="lineName"></div>
+        <div class="line" id="line"></div>
+      </div>
+      <div class="row">
+        <button class="primary" id="next">Next <kbd>N</kbd></button>
+        <button id="hint">Show answer <kbd>H</kbd></button>
+      </div>
+      <div class="opts">
+        <label>Drill
+          <select id="mode">
+            <option value="recall">Study moves only</option><option value="cont">Play on past lines</option>
+          </select></label>
+        <label>Your side
+          <select id="side">
+            <option value="auto">From PGN / random</option><option value="white">White</option><option value="black">Black</option>
+          </select></label>
+        <label id="depthBox">Moves to find per drill
+          <select id="depth">
+            <option value="1">1</option><option value="2" selected>2</option><option value="3">3</option>
+            <option value="r">Random 1–3</option><option value="all">To end of line</option>
+          </select></label>
+      </div>
+      <div class="cont" id="contOpts" hidden>
+        <div class="opts">
+          <label>Lines from
+            <select id="ctx">
+              <option value="eco">Named openings</option><option value="study">Your study</option>
+            </select></label>
+          <label>Start
+            <select id="start">
+              <option value="any">Anywhere on a line</option><option value="late">Near a line's end</option><option value="end">At a line's end</option>
+            </select></label>
+          <label>Your moves past the line
+            <select id="past">
+              <option value="1">1</option><option value="3" selected>3</option><option value="5">5</option><option value="10">10</option><option value="all">Until the game ends</option>
+            </select></label>
+          <label>Tolerance δ (win %)
+            <input type="number" id="delta" min="0.5" max="50" step="0.5" value="5"></label>
+        </div>
+        <div class="pickRow" id="pickRow"><span><b>Openings:</b> <span id="pickSum">all named lines</span></span><button id="pickOpen">Choose openings</button></div>
+        <div class="seed">
+          <label>Seed <input type="text" id="seed" spellcheck="false" autocomplete="off"></label>
+          <button id="newSeed" title="Pick a new random seed">New</button>
+          <button id="saveSeed" title="Keep this seed in the list">Save</button>
+        </div>
+        <div class="seed2">
+          <label>Saved seeds <select id="seeds"></select></label>
+          <button id="forgetSeed" title="Remove the chosen seed from the list">Forget</button>
+        </div>
+        <div class="row"><button id="replay">Replay drill <kbd>R</kbd></button><span class="status" id="drillNo"></span></div>
+        <details class="adv">
+          <summary>Engine</summary>
+          <label>Accuracy (search size per position)
+            <select id="acc">
+              <option value="200000">Fast: 200k positions searched</option>
+              <option value="500000" selected>Normal: 500k (about 1 s)</option>
+              <option value="1500000">Deep: 1.5M (about 3 s)</option>
+            </select></label>
+          <div class="status" id="engStat">Engine: not started</div>
+        </details>
+      </div>
+      <label class="check"><input type="checkbox" id="auto" checked> Jump to next drill after a clean line</label>
+      <div class="stats">
+        <div><b id="sStreak">0</b><span>streak</span></div>
+        <div><b id="sAcc">–</b><span>first-try, session</span></div>
+        <div><b id="sKnown">0</b><span>positions solid</span></div>
+      </div>
+    </div>
+  </div>
+
+  <details class="picker" id="pickBox">
+    <summary>Openings to drill <span>· explore on the board, filter by name</span></summary>
+    <div class="ex">
+      <div>
+        <div id="pbBoard"></div>
+        <div class="row" style="margin-top:10px"><button id="pbBack">Back</button><button id="pbReset">Start position</button><button id="pbFlip">Flip</button></div>
+      </div>
+      <div class="exSide">
+        <div class="top">
+          <div><div class="exName" id="pbName"></div><div class="exPath" id="pbPath"></div></div>
+          <div class="tick"><span class="status" id="pickInfo"></span><button class="primary" id="pickAll">Tick all</button></div>
+        </div>
+        <div class="seg" role="group" aria-label="Show"><button id="pvMoves" aria-pressed="true">Next moves</button><button id="pvLines" aria-pressed="false">Lines</button></div>
+        <input type="search" id="pickQ" placeholder="Filter by name or ECO, e.g. caro adv, B12, gambit" aria-label="Filter openings" autocomplete="off" spellcheck="false">
+        <div class="nexts" id="pickNext"></div>
+        <div class="pickList" id="pickList" hidden></div>
+      </div>
+    </div>
+    <div class="pickFoot">
+      <span><b id="pickN">Nothing ticked</b> <span class="status" id="pickF"></span></span>
+      <span class="row"><button id="pickNone">Clear ticks</button><button class="primary" id="pickGo">Drill these</button></span>
+    </div>
+    <p class="status">No ticks = all named lines. Both views show only named lines through the board position that match the filter. A changed pick starts the seed again at drill 1.</p>
+  </details>
+
+  <details class="loader" id="loader">
+    <summary>Your study</summary>
+    <p class="note">On Lichess, open your study → the share/export menu → <b>Download PGN</b> (whole study), then paste or drop the file here. Every chapter is merged into one tree, so transpositions count as the same position. A chapter's <code>[Orientation "black"]</code> tag sets your side, unless you override it above.</p>
+    <textarea id="pgn" spellcheck="false" aria-label="Study PGN"></textarea>
+    <div class="row">
+      <button class="primary" id="load">Load study</button>
+      <input type="file" id="file" accept=".pgn,.txt">
+      <button id="sample">Use sample Caro-Kann</button>
+      <button id="reset">Reset progress</button>
+    </div>
+    <p class="err" id="err"></p>
+  </details>
+</div>
+
+<script type="text/plain" id="samplePgn">/*SAMPLE*/</script>
+
+<script type="module">
+import { Chessground } from 'chessground';
+import { parsePgn, startingPosition } from 'chessops/pgn.js';
+import { parseSan, makeSan } from 'chessops/san.js';
+import { makeFen, parseFen } from 'chessops/fen.js';
+import { makeUci, parseUci, parseSquare } from 'chessops/util.js';
+import { Chess, normalizeMove } from 'chessops/chess.js';
+import { chessgroundDests } from 'chessops/compat.js';
+
+/*CORE*/
+
+{
+const C = makeCore({ parsePgn, startingPosition, parseSan, makeSan, makeFen, makeUci, parseUci, normalizeMove });
+const ENGINE_URL = 'engine/stockfish-19-lite-single.js';
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('repdrill:' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('repdrill:' + k, JSON.stringify(v)); } catch {} }
+};
+let srs = store.get('srs', {});           // nodeKey -> {box, miss}
+const sess = { tries: 0, clean: 0, streak: 0 };
+let tree = null, S = null, lastStart = null, timer = null;
+
+const posOf = fen => Chess.fromSetup(parseFen(fen).unwrap()).unwrap();
+const cgSq = (uci, san) => {
+  let f = uci.slice(0, 2), t = uci.slice(2, 4);
+  if (san && san.startsWith('O-O')) t = (t[0] === 'h' ? 'g' : 'c') + t[1];
+  return [f, t];
+};
+const colorOf = pos => pos.turn;
+
+const cg = Chessground($('board'), {
+  coordinates: true, animation: { enabled: true, duration: 180 },
+  movable: { free: false, showDests: true, events: { after: onUserMove } },
+  premovable: { enabled: false }, draggable: { showGhost: true },
+  drawable: { enabled: true, visible: true }
+});
+new ResizeObserver(() => document.body.dispatchEvent(new Event('chessground.resize'))).observe($('board'));
+
+function setVerdict(kind, title, text) {
+  $('verdict').className = 'verdict ' + (kind || '');
+  $('vTitle').textContent = title; $('vText').textContent = text;
+}
+// Opening name of the game so far (deepest named position reached; works after transpositions).
+function renderName() {
+  const el = $('lineName');
+  if (!S || !openings) { el.textContent = ''; return; }
+  const o = C.nameOf(openings, [...S.line.map(m => m.fen), makeFen(S.pos.toSetup())]);
+  el.innerHTML = o ? `<span class="eco">${esc(o.eco)}</span>${esc(o.name)}` : '';
+  el.title = o ? o.eco + ' ' + o.name : '';
+}
+function renderLine() {
+  renderName();
+  if (!S.line.length) { $('line').textContent = 'Start position'; return; }
+  $('line').innerHTML = S.line.map((m, i) => {
+    const [, turn, , , , num] = m.fen.split(' ');
+    const lab = (turn === 'w' ? num + '. ' : i === 0 ? num + '… ' : '') + m.san;
+    return i === S.line.length - 1 ? '<strong>' + esc(lab) + '</strong>' : esc(lab);
+  }).join(' ');
+}
+function pathTo(k) {
+  const out = [], seen = new Set();
+  let n = tree.nodes.get(k);
+  while (n && n.parents.length && !seen.has(n.k)) {
+    seen.add(n.k);
+    const p = n.parents[0], pn = tree.nodes.get(p.k);
+    out.unshift({ san: p.san, fen: pn.fen });
+    n = pn;
+  }
+  return out;
+}
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function renderStats() {
+  $('sStreak').textContent = sess.streak;
+  $('sAcc').textContent = sess.tries ? Math.round(100 * sess.clean / sess.tries) + '%' : '–';
+  $('sKnown').textContent = tree ? tree.drillable.filter(n => (srs[n.k]?.box || 0) >= 3).length + '/' + tree.drillable.length : '0';
+}
+function boardTo(pos, lastMove, interactive) {
+  const fen = makeFen(pos.toSetup());
+  S.last = lastMove;
+  cg.set({
+    fen, turnColor: colorOf(pos), lastMove, check: pos.isCheck() ? colorOf(pos) : false,
+    orientation: S.side,
+    movable: { color: S.side, dests: interactive ? chessgroundDests(pos) : new Map() }
+  });
+  cg.setAutoShapes([]);
+}
+function weightOf(n) {
+  const r = srs[n.k];
+  if (!r) return 1.5;                     // unseen positions come up readily
+  return (r.miss ? 2 : 0) + 1 / 2 ** r.box;
+}
+function depthNow() {
+  const v = $('depth').value;
+  if (v === 'all') return 99;
+  if (v === 'r') return 1 + Math.floor(Math.random() * 3);
+  return +v;
+}
+
+function startDrill() {
+  if (mode() === 'cont') return startCont(seedSt.n + 1);
+  clearTimeout(timer); Eng.cancelAll();
+  if (!tree || !tree.drillable.length) return;
+  const pool = tree.drillable.length > 1 ? tree.drillable.filter(n => n !== lastStart) : tree.drillable;
+  const node = C.pick(pool, weightOf);
+  lastStart = node;
+  S = { side: node.side, node, pos: posOf(node.fen), left: depthNow(), line: [], missedHere: false, clean: true, busy: true };
+  const parent = node.parents.length ? node.parents[Math.floor(Math.random() * node.parents.length)] : null;
+  setVerdict('', 'Your move', 'Playing ' + S.side + '. Find your repertoire move.');
+  if (parent) {
+    const pp = posOf(tree.nodes.get(parent.k).fen);
+    boardTo(pp, undefined, false);
+    S.line = [...pathTo(parent.k), { san: parent.san, fen: tree.nodes.get(parent.k).fen }]; renderLine();
+    timer = setTimeout(() => { boardTo(S.pos, cgSq(parent.uci, parent.san), true); S.busy = false; }, 380);
+  } else {
+    S.line = []; renderLine();
+    boardTo(S.pos, undefined, true); S.busy = false;
+  }
+}
+
+function onUserMove(orig, dest) {
+  if (!S || S.busy) return;
+  const from = parseSquare(orig), to = parseSquare(dest);
+  const piece = S.pos.board.get(from);
+  let move = { from, to };
+  if (piece && piece.role === 'pawn' && (dest[1] === '8' || dest[1] === '1')) {
+    move.promotion = 'queen';
+    for (const r of ['queen', 'knight', 'rook', 'bishop'])
+      if (S.node && S.node.moves.has(makeSan(S.pos, { from, to, promotion: r }))) { move.promotion = r; break; }
+  }
+  if (S.cont) return contMove(move);
+  const g = C.grade(tree, S.node, S.pos, move);
+  const rec = srs[S.node.k] || (srs[S.node.k] = { box: 0, miss: 0 });
+  if (g.verdict === 'good') {
+    if (!S.missedHere) rec.box = Math.min(rec.box + 1, 6); else { rec.box = 0; rec.miss = 1; }
+    if (!S.missedHere && rec.box >= 2) rec.miss = 0;
+    store.set('srs', srs);
+    sess.tries++; if (!S.missedHere) sess.clean++;
+    S.line.push({ san: g.san, fen: makeFen(S.pos.toSetup()) });
+    S.pos.play(normalizeMove(S.pos, move));
+    renderLine();
+    boardTo(S.pos, cgSq(g.edge.uci, g.san), false);
+    S.left--; S.missedHere = false;
+    const after = tree.nodes.get(g.edge.to);
+    const reply = S.left > 0 ? C.opponentReply(tree, after) : null;
+    if (!reply) return finish();
+    setVerdict('good', 'Correct', g.san + ' is your line. Next move coming…');
+    S.busy = true;
+    timer = setTimeout(() => {
+      S.line.push({ san: reply.san, fen: makeFen(S.pos.toSetup()) });
+      S.pos.play(normalizeMove(S.pos, parseUciLocal(reply.uci)));
+      renderLine();
+      const nn = tree.nodes.get(reply.to);
+      if (!nn.mine || !nn.moves.size) { boardTo(S.pos, cgSq(reply.uci, reply.san), false); return finish(); }
+      S.node = nn; S.busy = false;
+      boardTo(S.pos, cgSq(reply.uci, reply.san), true);
+      setVerdict('', 'Your move', 'They played ' + reply.san + '.');
+    }, 420);
+    renderStats();
+    return;
+  }
+  // wrong or off-repertoire
+  if (!S.missedHere) { S.missedHere = true; S.clean = false; rec.box = 0; rec.miss = 1; store.set('srs', srs); }
+  if (g.verdict === 'transpose') setVerdict('warn', 'Not your move here', g.san + ' reaches a position from your study, but your line here is different. Try again.');
+  else setVerdict('bad', 'Not your line', g.san + ' isn’t in your repertoire here. Try again, or press H.');
+  S.busy = true;
+  timer = setTimeout(() => { boardTo(S.pos, lastMoveNow(), true); S.busy = false; }, 650);
+  renderStats();
+}
+function parseUciLocal(u) { return { from: parseSquare(u.slice(0, 2)), to: parseSquare(u.slice(2, 4)), promotion: u[4] ? { q: 'queen', r: 'rook', b: 'bishop', n: 'knight' }[u[4]] : undefined }; }
+function lastMoveNow() { return S.last; }
+
+function finish() {
+  S.busy = true;
+  if (S.clean) { sess.streak++; setVerdict('good', 'Line complete', 'Clean run.'); }
+  else { sess.streak = 0; setVerdict('warn', 'Line complete', 'With a miss. This position will come back sooner.'); }
+  renderStats();
+  if ($('auto').checked && S.clean) timer = setTimeout(startDrill, 800);
+}
+
+function showAnswer() {
+  if (S && S.cont && !S.node) return showEngineAnswer();
+  if (!S || !S.node || S.busy) return;
+  const rec = srs[S.node.k] || (srs[S.node.k] = { box: 0, miss: 0 });
+  if (!S.missedHere) { S.missedHere = true; S.clean = false; rec.box = 0; rec.miss = 1; store.set('srs', srs); }
+  cg.setAutoShapes([...S.node.moves.values()].map(m => { const [o, d] = cgSq(m.uci, m.san); return { orig: o, dest: d, brush: 'green' }; }));
+  setVerdict('warn', 'Answer shown', 'Play ' + [...S.node.moves.keys()].join(' or ') + ' to continue.');
+}
+
+// ---------- play on past the study ----------
+// A drill = one line of the study, picked with the seeded generator, started partway along it.
+// Inside the study: study moves, recall grading. Past it: opponent moves from C.samplers.uniform,
+// your moves judged by Stockfish (win% given up against the best move, tolerance delta).
+function mode() { return $('mode').value; }
+let seedSt = store.get('seedState', null) || { seed: Math.random().toString(36).slice(2, 8), n: 0 };
+const fenOf = pos => makeFen(pos.toSetup());
+const posKey = pos => S.side + '|' + C.keyOf(pos);
+const delta = () => Math.max(0.5, +$('delta').value || 5);
+const fmtScore = sc => sc.mate != null ? (sc.mate > 0 ? '#' : '#-') + Math.abs(sc.mate) : (sc.cp > 0 ? '+' : '') + (sc.cp / 100).toFixed(2);
+
+// Thin wrapper around Stockfish's text protocol (UCI). The engine runs in a background thread
+// (a Web Worker) from engine/, copied there by tools/build.py from the pinned npm package.
+// Reproducibility: single-threaded build, fixed hash size, a fixed node budget ("go nodes N":
+// the search stops after exactly N positions, whatever the machine's speed), and the hash table
+// is cleared ("ucinewgame") before every search. A search then depends only on its position and
+// settings, so the same seed gives the same verdicts on any machine. Finished results are also
+// kept for the session (in memory), so a second pass through the same drills is instant.
+const Eng = (() => {
+  let w = null, cur = null, initP = null;
+  const cache = new Map();
+  const q = [], api = { state: 'off' };
+  const failAll = () => { api.state = 'failed'; if (cur) { cur.resolve(null); cur = null; } while (q.length) q.shift().resolve(null); };
+  api.init = () => initP || (initP = new Promise(res => {
+    api.state = 'loading';
+    let settled = false;
+    const done = ok => { if (settled) return; settled = true; clearTimeout(to); api.state = ok ? 'ready' : 'failed'; res(ok); };
+    const to = setTimeout(() => done(false), 20000);
+    try { w = new Worker(ENGINE_URL); } catch { return done(false); }
+    w.onerror = () => { done(false); failAll(); };
+    w.onmessage = e => {
+      const l = String(e.data);
+      if (l === 'uciok') { w.postMessage('setoption name Hash value 64'); w.postMessage('isready'); }
+      else if (l === 'readyok') { w.onmessage = onLine; done(true); }
+    };
+    w.postMessage('uci');
+  }));
+  function onLine(e) {
+    const l = String(e.data);
+    if (!cur) return;
+    if (l.startsWith('info ')) { const i = C.parseInfo(l); if (i && !i.bound) cur.lines[i.multipv - 1] = i; }
+    else if (l.startsWith('bestmove')) { const c = cur; cur = null; c.resolve(c.cancelled ? null : c.lines.filter(Boolean)); pump(); }
+  }
+  function pump() {
+    while (!cur && q.length) {
+      const j = q.shift();
+      if (j.cancelled) { j.resolve(null); continue; }
+      cur = j;
+      w.postMessage('ucinewgame');
+      w.postMessage('setoption name MultiPV value ' + j.multipv);
+      w.postMessage('position fen ' + j.fen);
+      w.postMessage('go nodes ' + j.nodes + (j.searchmoves ? ' searchmoves ' + j.searchmoves : ''));
+    }
+  }
+  // -> promise of [{ uci, cp | mate, depth, multipv }, ...] best first, or null (cancelled / no engine)
+  api.analyse = async (fen, o) => {
+    const j = { fen, multipv: 1, nodes: 500000, searchmoves: '', ...o, lines: [] };
+    const key = [j.nodes, j.multipv, j.searchmoves, fen].join('|');
+    if (cache.has(key)) return cache.get(key);
+    if (!(await api.init())) return null;
+    const r = await new Promise(resolve => { q.push({ ...j, resolve }); pump(); });
+    if (r && r.length) cache.set(key, r);
+    return r;
+  };
+  api.cacheSize = () => cache.size;
+  api.clearCache = () => cache.clear();
+  api.cancelAll = () => {
+    for (const j of q) j.cancelled = true;
+    if (cur && !cur.cancelled) { cur.cancelled = true; w.postMessage('stop'); }
+  };
+  return api;
+})();
+function ensureEngine() {
+  if (Eng.state !== 'off') return;
+  $('engStat').textContent = 'Engine: loading…';
+  Eng.init().then(ok => $('engStat').textContent = ok
+    ? 'Engine: Stockfish 19 (lite) ready, running in this page'
+    : 'Engine: did not load, so moves past the study are not graded');
+}
+
+let openings = null, openingsP = null;    // named openings, fetched from openings.tsv on first use
+function getOpenings() {
+  return openingsP || (openingsP = fetch('openings.tsv').then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
+    .then(t => (openings = C.parseOpenings(t)))
+    .catch(e => { openingsP = null; throw e; }));
+}
+const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+
+function startCont(n) {
+  clearTimeout(timer); Eng.cancelAll();
+  n = Math.max(1, n);
+  seedSt.n = n; store.set('seedState', seedSt);
+  ensureEngine();
+  const eco = $('ctx').value === 'eco';
+  $('drillNo').textContent = `Seed ${seedSt.seed} · drill ${n}`;
+  if (eco && !openings) {
+    if (S) S.busy = true;
+    setVerdict('', 'Loading openings…', '');
+    getOpenings().then(() => { if (seedSt.n === n && mode() === 'cont' && $('ctx').value === 'eco') startCont(n); },
+      () => setVerdict('bad', 'Openings did not load', 'Could not read openings.tsv. Reload, or choose “Your study”.'));
+    return;
+  }
+  if (!eco && (!tree || !tree.lines.length)) return setVerdict('bad', 'No study', 'Load a study below, or choose named openings.');
+  const rnd = C.rngFor(seedSt.seed, n);
+  let side, mineAt, lines;
+  if (eco) {
+    lines = pickedLines();
+    side = $('side').value === 'auto' ? (rnd() < 0.5 ? 'white' : 'black') : $('side').value;
+    mineAt = (l, i) => (i % 2 === 0) === (side === 'white');
+  } else {
+    lines = tree.lines;
+    mineAt = (l, i) => tree.nodes.get(l.ks[i]).mine;
+  }
+  const { line, s } = C.sampleStart(lines, mineAt, $('start').value, rnd);
+  if (!eco) side = tree.nodes.get(line.ks[0]).side;
+  const pos = eco ? posOf(START_FEN) : posOf(tree.nodes.get(line.ks[0]).fen), fens = [];
+  for (let i = 0; i <= s; i++) {
+    fens.push(fenOf(pos));
+    if (i < s) pos.play(normalizeMove(pos, parseUci(line.edges[i].uci)));
+  }
+  const L = line.edges.length;
+  S = { cont: true, book: !eco, n, rnd, side, pos, plan: { line, i: s }, node: null,
+        past: 0, pastMax: $('past').value === 'all' ? Infinity : +$('past').value, ply: 0,
+        line: line.edges.slice(0, s).map((e, i) => ({ san: e.san, fen: fens[i] })),
+        missedHere: false, clean: true, busy: true, an: null, note: null, lastOpp: null, toldPast: false };
+  renderLine();
+  const what = eco ? 'opening' : 'line of your study';
+  setVerdict('', 'Get ready', 'Playing ' + side + '. ' + (s === L ? `This starts where the ${what} ends.`
+    : eco ? 'The opponent follows the opening while you do; random moves after it ends.' : 'Study moves first, then on past the end of the line.'));
+  if (s > 0) {
+    const e = line.edges[s - 1];
+    boardTo(posOf(fens[s - 1]), undefined, false);
+    timer = setTimeout(() => { S.last = cgSq(e.uci, e.san); turn(); }, 380);
+  } else turn();
+}
+
+function endText(pos) {
+  if (pos.isCheckmate()) return pos.turn === S.side ? 'Checkmated' : 'Checkmate, you win';
+  if (pos.isStalemate()) return 'Stalemate';
+  return 'Draw (not enough material)';
+}
+
+// whose move is it, and what happens next
+function turn() {
+  const pos = S.pos;
+  if (pos.isEnd()) { boardTo(pos, S.last, false); return finishCont(endText(pos)); }
+  const nd = S.book && tree ? tree.nodes.get(posKey(pos)) : null;
+  S.node = nd && nd.moves.size ? nd : null;
+  const mine = pos.turn === S.side;
+  boardTo(pos, S.last, mine);
+  if (!mine) { S.busy = true; timer = setTimeout(oppMove, 420); return; }
+  S.missedHere = false; S.an = null;
+  const they = S.lastOpp ? 'They played ' + S.lastOpp + '. ' : '';
+  if (S.node) setVerdict('', 'Your move', they + 'Find your repertoire move.');
+  else {
+    S.an = Eng.analyse(fenOf(pos), { multipv: Math.min(4, C.legalMoves(pos).length), nodes: +$('acc').value });
+    if (S.note) setVerdict(S.note.kind, S.note.title, S.note.text + ' ' + they);
+    else {
+      const onLine = S.plan && S.plan.i < S.plan.line.edges.length;
+      const msg = !onLine && !S.toldPast ? `You are past the ${S.book ? 'study' : 'opening'} now; the engine judges from here.` : 'The engine judges this one.';
+      if (!onLine) S.toldPast = true;
+      setVerdict('', 'Your move', they + msg);
+    }
+  }
+  S.note = null; S.busy = false;
+}
+
+function playMove(mv) {
+  const san = makeSan(S.pos, mv);
+  S.line.push({ san, fen: fenOf(S.pos) });
+  const sq = cgSq(makeUci(mv), san);
+  S.pos.play(mv); S.ply++;
+  const p = S.plan;
+  if (p) { if (p.i < p.line.edges.length && p.line.edges[p.i].uci === makeUci(mv)) p.i++; else S.plan = null; }
+  S.last = sq; renderLine();
+  return san;
+}
+
+function oppMove() {
+  let mv;
+  const p = S.plan;
+  if (p && p.i < p.line.edges.length) {     // still on the drawn line: play its move
+    mv = normalizeMove(S.pos, parseUci(p.line.edges[p.i].uci));
+  } else if (S.node) {                      // left the line but still in the study: the study's branches
+    mv = normalizeMove(S.pos, parseUci(C.opponentReply(tree, S.node, S.rnd).uci));
+  } else {
+    mv = C.samplers.uniform(S.pos, S.rnd);
+    if (!mv) return finishCont(endText(S.pos));
+  }
+  S.lastOpp = playMove(mv);
+  turn();
+}
+
+function afterMine() {
+  S.lastOpp = null;
+  if (S.pos.isEnd()) { boardTo(S.pos, S.last, false); return finishCont(endText(S.pos)); }
+  if (S.past >= S.pastMax) { boardTo(S.pos, S.last, false); return finishCont(); }
+  turn();
+}
+
+async function engineJudge(pos, mv) {
+  const top = await S.an;
+  if (!top || !top.length) return null;
+  const uci = C.engineUci(pos, mv), best = top[0];
+  let mine = top.find(l => l.uci === uci);
+  if (!mine) {   // not among the engine's top lines: score just this move, same depth
+    const r = await Eng.analyse(fenOf(pos), { multipv: 1, nodes: +$('acc').value, searchmoves: uci });
+    if (!r || !r.length) return null;
+    mine = r[0];
+  }
+  const loss = Math.max(0, C.winPct(best) - C.winPct(mine));
+  return { loss, verdict: C.lossVerdict(loss, delta()), best, mine, bestSan: makeSan(pos, C.fromEngineUci(pos, best.uci)) };
+}
+
+async function contMove(move) {
+  const mv = normalizeMove(S.pos, move), san = makeSan(S.pos, mv);
+  if (S.node) {                // inside the study: the same recall grading as the plain drill
+    const g = C.grade(tree, S.node, S.pos, move);
+    const rec = srs[S.node.k] || (srs[S.node.k] = { box: 0, miss: 0 });
+    if (g.verdict === 'good') {
+      if (!S.missedHere) rec.box = Math.min(rec.box + 1, 6); else { rec.box = 0; rec.miss = 1; }
+      if (!S.missedHere && rec.box >= 2) rec.miss = 0;
+      store.set('srs', srs);
+      sess.tries++; if (!S.missedHere) sess.clean++;
+      renderStats();
+      S.busy = true; playMove(mv);
+      setVerdict('good', 'Correct', g.san + ' is your line.');
+      return afterMine();
+    }
+    if (!S.missedHere) { S.missedHere = true; S.clean = false; rec.box = 0; rec.miss = 1; store.set('srs', srs); }
+    if (g.verdict === 'transpose') setVerdict('warn', 'Not your move here', g.san + ' reaches a position from your study, but your line here is different. Try again.');
+    else setVerdict('bad', 'Not your line', g.san + ' isn’t in your repertoire here. Try again, or press H.');
+    S.busy = true;
+    timer = setTimeout(() => { boardTo(S.pos, S.last, true); S.busy = false; }, 650);
+    return renderStats();
+  }
+  // past the study: the engine judges
+  S.busy = true;
+  const tok = S, ply = S.ply;
+  setVerdict('', 'Checking ' + san + '…', 'Stockfish is looking at it.');
+  const r = await engineJudge(S.pos, mv);
+  if (S !== tok || S.ply !== ply) return;            // a new drill started meanwhile
+  if (!r) {
+    S.past++; playMove(mv);
+    S.note = { kind: '', title: 'Not graded', text: san + ' was played, but the engine is not available.' };
+    return afterMine();
+  }
+  const behind = `${r.loss.toFixed(1)} win% behind ${r.bestSan} (${fmtScore(r.best)})`;
+  if (r.verdict === 'bad') {
+    S.missedHere = true; S.clean = false;
+    setVerdict('bad', 'Mistake', `${san} is ${behind}. Try again, or press H for the engine's move.`);
+    timer = setTimeout(() => { boardTo(S.pos, S.last, true); S.busy = false; }, 900);
+    return renderStats();
+  }
+  sess.tries++; if (!S.missedHere && r.verdict === 'good') sess.clean++;
+  if (r.verdict === 'warn') S.clean = false;
+  renderStats();
+  S.past++; playMove(mv);
+  S.note = r.verdict === 'good'
+    ? { kind: 'good', title: 'Good move', text: r.loss < 0.05 && san === r.bestSan ? `${san} is the engine's choice (${fmtScore(r.best)}).` : `${san} is within δ: ${behind}.` }
+    : { kind: 'warn', title: 'Inaccurate', text: `${san} is ${behind}.` };
+  setVerdict(S.note.kind, S.note.title, S.note.text);
+  afterMine();
+}
+
+async function showEngineAnswer() {
+  if (!S.an || S.busy) return;
+  const tok = S, ply = S.ply;
+  if (!S.missedHere) { S.missedHere = true; S.clean = false; }
+  setVerdict('warn', 'Engine move', 'Stockfish is thinking…');
+  const top = await S.an;
+  if (S !== tok || S.ply !== ply) return;
+  if (!top || !top.length) return setVerdict('', 'No engine', 'The engine is not available, so there is no answer to show.');
+  const b = top[0], mv = C.fromEngineUci(S.pos, b.uci), san = makeSan(S.pos, mv);
+  const [o, d] = cgSq(makeUci(mv), san);
+  cg.setAutoShapes([{ orig: o, dest: d, brush: 'green' }]);
+  setVerdict('warn', 'Engine move', `${san} (${fmtScore(b)}). Play it, or any move within δ of it.`);
+}
+
+function finishCont(head) {
+  S.busy = true; Eng.cancelAll();
+  const prev = S.note ? S.note.text + ' ' : '';
+  S.note = null;
+  if (S.clean) { sess.streak++; setVerdict('good', head || 'Drill complete', prev + 'Clean run.'); }
+  else { sess.streak = 0; setVerdict('warn', head || 'Drill complete', prev + 'With a miss or an inaccuracy along the way.'); }
+  renderStats();
+  if ($('auto').checked && S.clean) timer = setTimeout(() => startCont(seedSt.n + 1), 1500);
+}
+
+// ---------- choosing named openings: board explorer + filtered list ----------
+let pick = new Set(store.get('ecoPick', []));   // ids (the SAN moves) of ticked lines; none = all lines
+let pickDirty = false;
+const openFams = new Set();
+function pickedLines() {
+  if (!pick.size) return openings.lines;
+  const ls = openings.lines.filter(l => pick.has(l.id));
+  return ls.length ? ls : openings.lines;
+}
+function setPick(ids) { pick = new Set(ids); store.set('ecoPick', [...pick]); pickDirty = true; renderPick(); }
+function toggleIds(ids, on) { const n = new Set(pick); for (const id of ids) on ? n.add(id) : n.delete(id); setPick(n); }
+const fmtMoves = edges => edges.map((e, i) => (i % 2 ? '' : (i / 2 + 1) + '.') + e.san).join(' ');
+const fold = t => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const nLines = n => `${n.toLocaleString()} line${n === 1 ? '' : 's'}`, nFams = n => `${n} famil${n === 1 ? 'y' : 'ies'}`;
+const ecoName = o => `<span class="eco">${esc(o.eco)}</span>${esc(o.name)}`;
+// explorer state: its own board, separate from the drill board
+const ex = { pos: posOf(START_FEN), hist: [], orient: 'white', cg: null, hits: new Set(), groups: [], nexts: [] };
+
+function renderPick() {
+  if (!openings) return;
+  const all = openings.lines.length, ls = pick.size ? pickedLines() : null, nf = ls ? C.groupFamilies(ls).length : 0;
+  $('pickSum').textContent = ls && ls.length < all ? `${nLines(ls.length)} ticked, ${nFams(nf)}` : `all ${nLines(all)}`;
+  $('pickN').textContent = ls ? `${nLines(ls.length)} ticked` : 'Nothing ticked';
+  $('pickF').textContent = ls ? `· ${nFams(nf)}` : '· drills use every named line';
+  if (!$('pickBox').open) return;
+  renderPickList(); renderExplorer();
+}
+// the one set both views show: named lines through the explorer's position that match the filter
+function renderPickList() {
+  const q = $('pickQ').value.trim(), fq = fold(q), here = C.idsAt(openings, C.keyOf(ex.pos));
+  const hits = C.searchOpenings(openings.lines, q).filter(l => here.has(l.id));
+  ex.hits = new Set(hits.map(l => l.id));
+  const fams = C.groupFamilies(hits);   // family named like the filter first, then biggest first
+  fams.sort((a, b) => (q ? fold(b.family).includes(fq) - fold(a.family).includes(fq) : 0) || b.lines.length - a.lines.length);
+  ex.groups = fams;
+  const tk = hits.filter(l => pick.has(l.id)).length;
+  $('pickInfo').innerHTML = `${nLines(hits.length)} · ${nFams(fams.length)}${tk ? `<br>${tk.toLocaleString()} ticked` : ''}`;
+  $('pickAll').textContent = `Tick all ${hits.length.toLocaleString()}`; $('pickAll').disabled = !hits.length;
+  $('pvLines').textContent = `Lines (${hits.length.toLocaleString()})`;
+  if ($('pickList').hidden) return;
+  const expandAll = hits.length <= 40 || (q && hits.length <= 60);
+  $('pickList').innerHTML = fams.map((f, i) => {
+    const k = f.lines.filter(l => pick.has(l.id)).length, exp = expandAll || openFams.has(f.family);
+    const rows = exp ? '<div class="famlines">' + f.lines.map(l => {
+      const rest = l.name.slice(f.family.length).replace(/^[:,]\s*/, '') || f.family;
+      return `<div class="check"><input type="checkbox" data-id="${esc(l.id)}"${pick.has(l.id) ? ' checked' : ''} aria-label="${esc(l.name)}"><span><span class="eco">${esc(l.eco)}</span>${esc(rest)}<button class="mv go" data-go="${esc(l.id)}" title="Show on the board">${esc(fmtMoves(l.edges))}</button></span></div>`;
+    }).join('') + '</div>' : '';
+    return `<div><div class="famrow"><label class="check"><input type="checkbox" data-fam="${i}"${k && k === f.lines.length ? ' checked' : ''}${k && k < f.lines.length ? ' data-part' : ''}> ${esc(f.family)}</label>`
+      + `<button class="more" data-exp="${i}" aria-expanded="${exp}">${k ? k + ' of ' : ''}${f.lines.length} ${exp ? '▾' : '▸'}</button></div>${rows}</div>`;
+  }).join('') || '<p class="status">Nothing matches.</p>';
+  for (const el of $('pickList').querySelectorAll('[data-part]')) el.indeterminate = true;
+}
+function renderExplorer() {
+  if (!ex.cg) return;
+  const last = ex.hist.at(-1);
+  ex.cg.set({ fen: fenOf(ex.pos), turnColor: ex.pos.turn, orientation: ex.orient, lastMove: last ? cgSq(last.uci, last.san) : undefined,
+    check: ex.pos.isCheck() ? ex.pos.turn : false, movable: { color: ex.pos.turn, dests: chessgroundDests(ex.pos) } });
+  const o = C.nameOf(openings, [...ex.hist.map(h => h.fen), fenOf(ex.pos)]);
+  $('pbName').innerHTML = o ? ecoName(o) : ex.hist.length ? 'No named line reaches this position' : 'Start position';
+  $('pbPath').textContent = ex.hist.length ? fmtMoves(ex.hist) : 'Play a move on this board, or tap one below.';
+  ex.nexts = C.nextMoves(openings, C.keyOf(ex.pos), id => ex.hits.has(id));
+  const max = Math.max(1, ...ex.nexts.map(x => x.n)), num = ex.pos.fullmoves + (ex.pos.turn === 'white' ? '.' : '…');
+  $('pickNext').innerHTML = ex.nexts.map((x, i) => `<button class="nx" data-nx="${i}"><b>${esc(num + x.san)}</b><span>${x.name ? ecoName(x.name) : '<span class="status">(no name of its own)</span>'}`
+    + `<span class="bar" style="width:${(100 * x.n / max).toFixed(1)}%"></span></span><span class="n">${nLines(x.n)}</span></button>`).join('')
+    || `<p class="status">${$('pickQ').value.trim() ? 'No matching named line continues from here.' : 'No named line continues from here.'}</p>`;
+}
+function exStep(m) { ex.hist.push({ fen: fenOf(ex.pos), san: makeSan(ex.pos, m), uci: makeUci(m) }); ex.pos.play(m); }
+function exPlay(m) { exStep(m); renderPick(); }
+function exGoTo(id) {
+  const l = openings.lines.find(x => x.id === id); if (!l) return;
+  ex.pos = posOf(START_FEN); ex.hist = [];
+  for (const e of l.edges) exStep(normalizeMove(ex.pos, parseUci(e.uci)));
+  pickView(false); $('pbBoard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+function pickView(lines) {
+  $('pvMoves').setAttribute('aria-pressed', !lines); $('pvLines').setAttribute('aria-pressed', lines);
+  $('pickNext').hidden = lines; $('pickList').hidden = !lines; renderPick();
+}
+function ensureExplorer() {
+  if (ex.cg) return;
+  ex.cg = Chessground($('pbBoard'), { coordinates: true, animation: { duration: 150 }, premovable: { enabled: false },
+    movable: { free: false, showDests: true, events: { after: (o, d) => {
+      const from = parseSquare(o), to = parseSquare(d), p = ex.pos.board.get(from);
+      exPlay(normalizeMove(ex.pos, { from, to, promotion: p && p.role === 'pawn' && (d[1] === '8' || d[1] === '1') ? 'queen' : undefined }));
+    } } } });
+  new ResizeObserver(() => document.body.dispatchEvent(new Event('chessground.resize'))).observe($('pbBoard'));
+}
+let pickT = null;
+$('pickQ').addEventListener('input', () => { clearTimeout(pickT); pickT = setTimeout(renderPick, 120); });
+$('pickList').addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.fam != null) toggleIds(ex.groups[+t.dataset.fam].lines.map(l => l.id), t.checked);
+  else if (t.dataset.id != null) toggleIds([t.dataset.id], t.checked);
+});
+$('pickList').addEventListener('click', e => {
+  const g = e.target.closest('[data-go]'); if (g) return exGoTo(g.dataset.go);
+  const b = e.target.closest('[data-exp]'); if (!b) return;
+  const f = ex.groups[+b.dataset.exp].family;
+  openFams.has(f) ? openFams.delete(f) : openFams.add(f); renderPick();
+});
+$('pickNext').addEventListener('click', e => { const b = e.target.closest('[data-nx]'); if (b) exPlay(normalizeMove(ex.pos, parseUci(ex.nexts[+b.dataset.nx].uci))); });
+$('pvMoves').onclick = () => pickView(false);
+$('pvLines').onclick = () => pickView(true);
+$('pbBack').onclick = () => { const h = ex.hist.pop(); if (h) { ex.pos = posOf(h.fen); renderPick(); } };
+$('pbReset').onclick = () => { ex.pos = posOf(START_FEN); ex.hist = []; renderPick(); };
+$('pbFlip').onclick = () => { ex.orient = ex.orient === 'white' ? 'black' : 'white'; renderExplorer(); };
+$('pickAll').onclick = () => toggleIds([...ex.hits], true);
+$('pickNone').onclick = () => setPick([]);
+$('pickOpen').onclick = () => { $('pickBox').open = true; $('pickBox').scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+$('pickGo').onclick = () => { $('pickBox').open = false; $('board').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); };
+$('pickBox').addEventListener('toggle', () => {
+  if ($('pickBox').open) { ensureExplorer(); return renderPick(); }
+  if (pickDirty) { pickDirty = false; if (mode() === 'cont' && $('ctx').value === 'eco') { seedSt.n = 0; startCont(1); } }
+});
+
+// Saved seeds: { seed, pick } (pick = ticked opening ids when saved with named openings; [] = all).
+const seedList = () => store.get('seeds', []).map(x => typeof x === 'string' ? { seed: x } : x);
+function renderSeeds() {
+  const list = seedList();
+  $('seeds').innerHTML = '<option value="">' + (list.length ? 'Choose a saved seed…' : 'None saved yet') + '</option>'
+    + list.map((x, i) => `<option value="${i}">${esc(x.seed)}${x.pick && x.pick.length ? ' · ' + x.pick.length + ' ticked openings' : ''}</option>`).join('');
+}
+function setSeed(v) {
+  seedSt = { seed: v, n: 0 }; $('seed').value = v; store.set('seedState', seedSt);
+  if (mode() === 'cont' && tree) startCont(1);
+}
+function applyMode() { const c = mode() === 'cont'; $('contOpts').hidden = !c; $('depthBox').hidden = c; $('pickRow').hidden = $('ctx').value !== 'eco'; $('pickBox').hidden = !c || $('ctx').value !== 'eco'; if (c) ensureEngine(); }
+
+function load(text, quiet) {
+  $('err').textContent = '';
+  try {
+    const t = C.build(text, $('side').value);
+    if (!t.drillable.length) { $('err').textContent = 'No positions to drill: no chapter has moves for your side.' + (t.errors.length ? '\n' + t.errors.slice(0, 5).join('\n') : ''); return false; }
+    if (!quiet && tree !== t && $('ctx').value === 'eco') { $('ctx').value = 'study'; store.set('ctx', 'study'); $('start').value = store.get('start:study', 'any'); }
+    tree = t; store.set('pgn', text);
+    const sides = [...new Set(t.drillable.map(n => n.side))].join(' and ');
+    $('sub').textContent = `${t.chapters} chapter${t.chapters > 1 ? 's' : ''} · ${t.lines.length} lines · ${t.drillable.length} positions to drill as ${sides}`;
+    if (t.errors.length) $('err').textContent = 'Skipped some moves:\n' + t.errors.slice(0, 8).join('\n');
+    if (!quiet) $('loader').open = false;
+    renderStats(); startDrill(); return true;
+  } catch (e) { $('err').textContent = 'Could not read that PGN: ' + e.message; return false; }
+}
+
+$('next').onclick = () => startDrill();
+$('replay').onclick = () => { if (mode() === 'cont' && tree) startCont(seedSt.n); };
+$('mode').onchange = () => { store.set('mode', mode()); applyMode(); if (tree) startDrill(); };
+for (const id of ['past', 'acc', 'delta']) $(id).addEventListener('change', () => store.set(id, $(id).value));
+const startDefault = { eco: 'end', study: 'any' };          // the Start setting is kept per kind of line
+$('start').addEventListener('change', () => store.set('start:' + $('ctx').value, $('start').value));
+$('ctx').onchange = () => {
+  store.set('ctx', $('ctx').value); applyMode();
+  $('start').value = store.get('start:' + $('ctx').value, startDefault[$('ctx').value]);
+  if (mode() === 'cont') startCont(seedSt.n + 1);
+};
+$('seed').onchange = () => {   // unchanged text (e.g. leaving the box to press Save) must not restart the drill
+  const v = $('seed').value.trim();
+  if (!v) $('seed').value = seedSt.seed; else if (v !== seedSt.seed) setSeed(v);
+};
+$('seed').addEventListener('keydown', e => {   // Enter always (re)starts the seed at drill 1
+  if (e.key !== 'Enter') return;
+  const v = $('seed').value.trim(); if (v) setSeed(v);
+});
+$('newSeed').onclick = () => setSeed(Math.random().toString(36).slice(2, 8));
+$('saveSeed').onclick = () => {
+  const e = { seed: seedSt.seed, ...($('ctx').value === 'eco' ? { pick: [...pick] } : {}) };
+  store.set('seeds', [e, ...seedList().filter(x => x.seed !== e.seed)].slice(0, 50)); renderSeeds(); $('seeds').value = '0';
+};
+$('seeds').onchange = () => {
+  const e = seedList()[+$('seeds').value]; if (!$('seeds').value || !e) return;
+  if (e.pick) { pick = new Set(e.pick); store.set('ecoPick', e.pick); pickDirty = false; renderPick(); }
+  setSeed(e.seed);
+};
+$('forgetSeed').onclick = () => { const v = $('seeds').value; if (!v) return; store.set('seeds', seedList().filter((x, i) => i !== +v)); renderSeeds(); };
+$('hint').onclick = showAnswer;
+$('load').onclick = () => load($('pgn').value);
+$('sample').onclick = () => { $('pgn').value = $('samplePgn').textContent.trim(); load($('pgn').value); };
+$('reset').onclick = () => { srs = {}; store.set('srs', srs); renderStats(); setVerdict('', 'Progress reset', 'All positions are new again.'); };
+$('side').onchange = () => { store.set('side', $('side').value); if (tree) load(store.get('pgn', ''), true); };
+$('depth').onchange = () => store.set('depth', $('depth').value);
+$('auto').onchange = () => store.set('auto', $('auto').checked);
+$('file').onchange = async e => { const f = e.target.files[0]; if (!f) return; $('pgn').value = await f.text(); load($('pgn').value); };
+document.addEventListener('keydown', e => {
+  if (e.target.closest('textarea,select,input')) return;
+  if (e.key === 'n' || e.key === 'N') startDrill();
+  if (e.key === 'h' || e.key === 'H') showAnswer();
+  if ((e.key === 'r' || e.key === 'R') && mode() === 'cont' && tree) startCont(seedSt.n);
+});
+
+$('side').value = store.get('side', 'auto');
+$('depth').value = store.get('depth', '2');
+$('auto').checked = store.get('auto', true);
+const hadStudy = !!store.get('pgn', '');                  // first visit, no study: named openings, play-on
+$('mode').value = store.get('mode', hadStudy ? 'recall' : 'cont');
+$('ctx').value = store.get('ctx', hadStudy ? 'study' : 'eco');
+store.set('mode', $('mode').value); store.set('ctx', $('ctx').value);   // keep first-visit defaults
+$('start').value = store.get('start:' + $('ctx').value, startDefault[$('ctx').value]);
+for (const [id, d] of [['past', '3'], ['acc', '500000'], ['delta', '5']]) $(id).value = store.get(id, d);
+$('seed').value = seedSt.seed; renderSeeds();
+seedSt.n = Math.max(0, seedSt.n - 1);   // on reload, come back to the drill you were on
+applyMode();
+getOpenings().then(() => { if (S) renderName(); renderPick(); }, () => {});   // names for every mode, loaded once
+const saved = store.get('pgn', '');
+$('pgn').value = saved || $('samplePgn').textContent.trim();
+if (!load($('pgn').value, true)) $('loader').open = true;
+if (!saved) { $('loader').open = true; $('sub').textContent += ' · sample lines loaded; paste your own study below'; }
+window.__drillReady = true;
+}
+</script>
+<script>
+setTimeout(() => { if (!window.__drillReady) document.getElementById('sub').textContent = 'The chess libraries did not load (they come from cdn.jsdelivr.net). Reload the page to try again.'; }, 8000);
+</script>
+</body>
+</html>

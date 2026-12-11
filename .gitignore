@@ -1,0 +1,32 @@
+# Node
+node_modules/
+npm-debug.log*
+
+# Build / test byproducts
+# dist/index.html is committed: it is the published page (GitHub Pages target).
+dist/test.html
+# dist/engine/ is copied from node_modules/stockfish by tools/build.py
+dist/engine/
+dist/openings.tsv
+nm
+screenshots/e2e-last.png
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# OS / editor cruft
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*~
+.vscode/
+.idea/
+
+# R (in case engine scripts live alongside)
+.Rhistory
+.RData
+.Rproj.user/

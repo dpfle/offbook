@@ -1,0 +1,19 @@
+{
+  "name": "offbook",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Opening repertoire trainer: puzzle-style drilling of your own opening repertoire from a Lichess study PGN",
+  "license": "GPL-3.0-or-later",
+  "repository": "github:dpfle/offbook",
+  "scripts": {
+    "build": "python3 tools/build.py",
+    "test": "node tools/test-core.mjs",
+    "e2e": "python3 tools/e2e.py"
+  },
+  "dependencies": {
+    "chessground": "9.2.1",
+    "chessops": "0.15.1",
+    "stockfish": "19.0.1"
+  }
+}
