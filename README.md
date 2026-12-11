@@ -174,10 +174,21 @@ src/        template.html, core.js, sample.pgn, openings.tsv  (edit these)
 dist/       index.html  (built; this is what gets published, together with dist/engine/)
             engine/, openings.tsv  copied by build.py (git-ignored)
 tools/      build.py, test-core.mjs, e2e.py
+serve.sh    build + serve locally (./serve.sh --check also runs the tests)
 screenshots/  README images (e2e also writes e2e-last.png here; git-ignored)
 ```
 
 ## Commands
+
+Quickest way to try it locally:
+
+```
+./serve.sh            # npm ci if needed, build, serve dist/ at http://localhost:8000
+./serve.sh 8080       # another port (or PORT=8080 ./serve.sh)
+./serve.sh --check    # also run npm test and tools/e2e.py first
+```
+
+The individual steps:
 
 ```
 npm install                 # pinned chessground + chessops (needed for build CSS and tests)
